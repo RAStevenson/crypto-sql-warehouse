@@ -38,7 +38,10 @@ jobs:
   # rows directly, so the loader is tested by the last step instead, which
   # runs tests/test_against_postgres.py in a database of its own.
   warehouse:
-    runs-on: ubuntu-latest
+    # Pinned to Ubuntu 24.04: its image ships the PostgreSQL 16 cluster the
+    # install step below replaces. ubuntu-latest moved to 26.04 (2026-12),
+    # where that step's version 17 cluster was never created.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crypto_warehouse
