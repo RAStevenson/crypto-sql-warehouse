@@ -19,6 +19,7 @@ history. To run them by hand against a local server, in PowerShell:
 
 from __future__ import annotations
 
+import json
 import os
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -543,6 +544,24 @@ def test_the_stopped_loading_test_allows_a_day_behind_and_fails_a_stopped_day_se
     # One day more and the series has stopped.
     keep_daily_candles_through(warehouse, datetime(2026, 3, 6, tzinfo=UTC))
     assert dbt_project.run_dbt(stopped_loading_test, test_database_url) != 0
+    # A nonzero exit also covers dbt failing to run and the query erroring, so
+    # check that the test ran and returned one row, the stopped 1-day series.
+    stopped_loading_result = last_dbt_result("test.crypto_warehouse.active_series_stopped_loading")
+    assert (stopped_loading_result["status"], stopped_loading_result["failures"]) == ("fail", 1)
+
+
+def last_dbt_result(unique_id: str) -> dict:
+    """The entry for unique_id in the run_results.json the last dbt command
+    wrote, which records whether each test passed, failed or errored and how
+    many rows it returned."""
+    run_results_path = dbt_project.DBT_DIR / "target" / "run_results.json"
+    run_results = json.loads(run_results_path.read_text(encoding="utf-8"))
+    (node_result,) = [
+        node_result
+        for node_result in run_results["results"]
+        if node_result["unique_id"] == unique_id
+    ]
+    return node_result
 
 
 def keep_daily_candles_through(connection, last_kept: datetime) -> None:
